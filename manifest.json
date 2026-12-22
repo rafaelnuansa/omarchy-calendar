@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "id": "rafael.clock",
-  "name": "My Clock",
+  "name": "Calendar Dashboard",
   "version": "1.0.0",
-  "author": "Omarchy",
-  "description": "Date/time label with a calendar popup",
+  "author": "rafaelnuansa",
+  "description": "Clock with a tabbed dashboard: calendar, notes and reminders, media with lyrics, weather and wallpapers",
   "kinds": [
     "bar-widget"
   ],
@@ -12,12 +12,13 @@
     "barWidget": "BarWidget.qml"
   },
   "barWidget": {
-    "displayName": "My Clock",
-    "description": "Date/time label with a calendar popup",
+    "displayName": "Calendar Dashboard",
+    "description": "Clock with a tabbed dashboard: calendar, notes and reminders, media with lyrics, weather and wallpapers",
     "category": "Time",
     "allowMultiple": false
   },
   "omarchy": {
     "clonedFrom": "omarchy.clock"
-  }
+  },
+  "license": "MIT"
 }
