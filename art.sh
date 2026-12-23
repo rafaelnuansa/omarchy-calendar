@@ -17,4 +17,8 @@ data=$("${source[@]}" | base64 -w0) || exit 1
 ((${#data} <= max / 3 * 4)) || exit 1
 mime=$(base64 -d <<<"$data" | file -b --mime-type -)
 [[ $mime =~ ^image/(jpeg|png|webp)$ ]] || exit 1
-printf 'data:%s;base64,%s' "$mime" "$data"
+# Gambar kecil bisa berukuran piksel raksasa: dekode di sini dengan batas, lalu
+# shell hanya menerima hasil yang sudah dikecilkan.
+data=$(base64 -d <<<"$data" | magick -limit width 4KP -limit height 4KP -limit memory 300MiB -limit map 0 \
+  -limit disk 0 -limit thread 1 -limit time 10 "${BASH_REMATCH[1]}:-[0]" -thumbnail '640x640>' png:- 2>/dev/null | base64 -w0) || exit 1
+printf 'data:image/png;base64,%s' "$data"
