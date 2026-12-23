@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -22,7 +23,7 @@ Item {
   readonly property int current: synced && player ? Model.lyricIndex(lines, player.position) : -1
 
   onQueryChanged: fetchSoon.restart()
-  onActiveChanged: if (active) fetchSoon.restart()
+  onActiveChanged: if (active) { fetchSoon.restart(); fetchArt() }
 
   // Pemutar sering mengirim judul lebih dulu dari artis dan durasi
   Timer { id: fetchSoon; interval: 600; onTriggered: root.fetch() }
@@ -32,27 +33,62 @@ Item {
     onTriggered: root.player.positionChanged()
   }
 
+  // Satu permintaan saja: yang lama dihentikan dulu, onExited memulai yang baru
   function fetch() {
     if (!active || query === fetched) return
-    var asked = query
-    var duration = length
-    fetched = asked
     lines = []
-    note = asked ? "Mencari lirik…" : ""
-    if (!asked) return
-    var xhr = new XMLHttpRequest()
-    xhr.onreadystatechange = function() {
-      if (xhr.readyState !== XMLHttpRequest.DONE || asked !== root.fetched) return
-      if (xhr.status !== 200) {
+    if (lyrics.running) {
+      fetched = ""
+      note = ""
+      lyrics.running = false
+      return
+    }
+    fetched = query
+    note = query ? "Mencari lirik…" : ""
+    if (!query) return
+    lyrics.command = ["curl", "-fsS", "--proto", "=https", "--max-time", "10", "--max-filesize", "2000000",
+      "-G", "--data-urlencode", "q=" + query, "https://lrclib.net/api/search"]
+    lyrics.running = true
+  }
+  Process {
+    id: lyrics
+    stdout: StdioCollector { id: lyricsOut }
+    onExited: function(code) {
+      if (root.query !== root.fetched) { fetchSoon.restart(); return }
+      if (code !== 0) {
         root.note = "Gagal mengambil lirik"
         root.fetched = ""   // coba lagi saat tab dibuka ulang
         return
       }
-      root.lines = Model.pickLyrics(xhr.responseText, duration)
+      root.lines = Model.pickLyrics(lyricsOut.text, root.length)
       root.note = root.lines.length ? "" : "Lirik tidak ditemukan"
     }
-    xhr.open("GET", "https://lrclib.net/api/search?q=" + encodeURIComponent(asked))
-    xhr.send()
+  }
+
+  readonly property string artUrl: player ? String(player.trackArtUrl) : ""
+  property string artFetched: ""
+  property string cover: ""
+  onArtUrlChanged: fetchArt()
+  function fetchArt() {
+    if (!active || artUrl === artFetched) return
+    cover = ""
+    if (artwork.running) {
+      artFetched = ""
+      artwork.running = false
+      return
+    }
+    artFetched = artUrl
+    if (!artUrl) return
+    artwork.command = ["timeout", "15", "bash", Qt.resolvedUrl("art.sh").toString().replace("file://", ""), artUrl]
+    artwork.running = true
+  }
+  Process {
+    id: artwork
+    stdout: StdioCollector { id: artOut }
+    onExited: function(code) {
+      if (root.artUrl !== root.artFetched) root.fetchArt()
+      else if (code === 0) root.cover = artOut.text
+    }
   }
 
   function clock(seconds) {
@@ -124,7 +160,7 @@ Item {
         Label { anchors.centerIn: parent; text: "󰎈"; font.pixelSize: Style.space(32) }
         Image {
           anchors.fill: parent
-          source: root.player ? root.player.trackArtUrl : ""
+          source: root.cover
           sourceSize: Qt.size(320, 320)
           fillMode: Image.PreserveAspectCrop
           asynchronous: true

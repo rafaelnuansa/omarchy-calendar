@@ -22,7 +22,7 @@ Item {
 
   Process {
     id: proc
-    command: ["bash", "-c", 'p=$(omarchy-weather-location) && [ -n "$p" ] && curl -fsS --max-time 15 "https://wttr.in/$(jq -rn --arg p "$p" \'$p|@uri\')?format=j1"']
+    command: ["bash", "-c", 'p=$(omarchy-weather-location) && [ -n "$p" ] && curl -fsS --proto =https --max-time 15 --max-filesize 1000000 "https://wttr.in/$(jq -rn --arg p "$p" \'$p|@uri\')?format=j1"']
     stdout: StdioCollector {
       onStreamFinished: {
         var parsed = Model.parseWeather(text)
